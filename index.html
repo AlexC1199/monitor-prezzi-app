@@ -286,7 +286,7 @@ function bannerSiti(){
   const t = S.generale.turno || {};
   const eta = t.battito ? (Date.now() - new Date(t.battito).getTime())/60000 : Infinity;
   if(S.prodotti.length && eta >= 15) h += '<div class="avviso errore">⚠️ Nessun computer sta facendo i controlli' + (t.battito ? " dall'ultima volta " + tempoFa(t.battito) : "") + '. Accendi il fisso o il portatile.</div>';
-  if(male.length) h += '<div class="avviso">' + male.map(([s,e]) => "<b>" + esc(SITI[s]||s) + "</b>: " + (e.esito === "bloccato" ? "bloccato" : "errore") + " all'ultimo controllo (" + esc(e.messaggio) + ")" + (e.ultimo_ok ? ", ultimo successo " + tempoFa(e.ultimo_ok) : "")).join("<br>") + "</div>";
+  if(male.length) h += '<div class="avviso">' + male.map(([s,e]) => "<b>" + esc(SITI[s]||s) + "</b>: " + (/in pausa/.test(e.messaggio || "") ? "in pausa: ha limitato le richieste, " + esc((e.messaggio.match(/riprovo tra .*/) || [""])[0]) + " (gli altri siti funzionano)" : (e.esito === "bloccato" ? "bloccato" : "errore") + " all'ultimo controllo (" + esc(e.messaggio) + ")") + (e.ultimo_ok ? ", ultimo successo " + tempoFa(e.ultimo_ok) : "")).join("<br>") + "</div>";
   return h;
 }
 
