@@ -109,7 +109,8 @@ dialog .piede{display:flex;gap:8px;justify-content:flex-end;padding:12px 18px;bo
 // ======================================================================
 const API = "https://api.github.com";
 const SITI = {cardtrader:"CardTrader", cardmarket:"Cardmarket", vinted:"Vinted", ebay:"eBay", amazon:"Amazon"};
-const ORDINE = ["cardtrader","cardmarket","vinted","ebay","amazon"];
+// Amazon tolto il 4/12/2026 (blocca i programmi automatici): resta solo il nome, per gli avvisi passati.
+const ORDINE = ["cardtrader","cardmarket","vinted","ebay"];
 const ESCLUSE_PREDEFINITE = ["vuota","vuoto","solo scatola","proxy","replica","fake","falso","cover","custodia","skin","ricambi","non funzionante","guasto","rotto","per pezzi","cerco","compro","psa","bgs","cgc","gradata","gradato","graded"];
 
 // ======================================================================
@@ -263,7 +264,7 @@ function riepilogo(id){
   if(!st) return {attivi: [], media: null, minimo: null};
   const limite = new Date(Date.now() - 30*86400000).toISOString().slice(0,10);
   const annunci = Object.values(st.annunci || {});
-  const attivi = annunci.filter(a => a.attivo).sort((a,b) => a.prezzo - b.prezzo);
+  const attivi = annunci.filter(a => a.attivo && ORDINE.includes(a.sito)).sort((a,b) => a.prezzo - b.prezzo);
   const media = mediaRobusta(annunci.filter(a => (a.ultima_vista||"") >= limite).map(a => a.prezzo));
   const soglia = media && media.n >= 3 ? media.media / 3 : 0;
   return {attivi, media, minimo: attivi.find(a => a.prezzo >= soglia) || null, medie: st.medie || []};
@@ -300,7 +301,7 @@ function vistaSeguiti(){
   let h = bannerSiti() + '<div class="riga pic mu" style="margin:0 2px 10px"><span class="cresci">Ultimo controllo: ' + tempoFa(ultimo) + (S.generale.ultimo_giro_pc ? " (" + esc(S.generale.ultimo_giro_pc) + ")" : "") + '</span><button class="btn" id="btn-ora">🔄 Controlla ora</button></div>';
   for(const p of S.prodotti){
     const r = riepilogo(p.id);
-    const siti = (p.siti || ORDINE).map(s => '<span class="badge">' + esc(SITI[s]||s) + '</span>').join("");
+    const siti = (p.siti || ORDINE).filter(s => ORDINE.includes(s)).map(s => '<span class="badge">' + esc(SITI[s]||s) + '</span>').join("");
     h += '<div class="card" role="button" tabindex="0" style="cursor:pointer" data-p="' + esc(p.id) + '">' +
       '<div class="riga"><div class="cresci"><p class="tit">' + esc(p.nome) + (p.attivo === false ? ' <span class="badge">in pausa</span>' : "") + '</p>' +
       '<div class="pic mu">' + (r.attivi.length ? r.attivi.length + " annunci attivi" : (S.stati[p.id] ? "nessun annuncio attivo" : "in attesa del primo controllo")) + '</div></div>' +
@@ -440,10 +441,10 @@ function disegnaRisultati(){
     const usata = s => R.siti[s] && R.siti[s].ricerca_usata;
     formProdotto({
       id: null, nome: R.testo, ricerca: R.testo,
-      ricerca_vinted: usata("vinted") || R.testo, ricerca_amazon: usata("amazon") || R.testo, ricerca_ebay: usata("ebay") || R.testo,
+      ricerca_vinted: usata("vinted") || R.testo, ricerca_ebay: usata("ebay") || R.testo,
       obbligatorie: R.obbligatorie_suggerite || [R.testo], escludi: null,
-      siti: ORDINE.filter(s => R.siti[s] && R.siti[s].stato !== "non_configurato" && (R.siti[s].trovati || ["vinted", "ebay", "amazon"].includes(s))),
-      soglia_pct: 5, avvisi_prezzo: "entrambi", avvisi_nuovi: "sempre", amazon_asin: [], attivo: true,
+      siti: ORDINE.filter(s => R.siti[s] && R.siti[s].stato !== "non_configurato" && (R.siti[s].trovati || ["vinted", "ebay"].includes(s))),
+      soglia_pct: 5, avvisi_prezzo: "entrambi", avvisi_nuovi: "sempre", attivo: true,
       // Fascia di prezzo proposta attorno alla media: tiene fuori accessori e lotti.
       prezzo_min: R.media && R.media.n >= 3 ? Math.floor(R.media.media * 0.4) : null,
       prezzo_max: R.media && R.media.n >= 3 ? Math.ceil(R.media.media * 2.5) : null,
@@ -581,15 +582,13 @@ function formProdotto(p, carte=[]){
     sceltaCarta(cm, "tcgdex_id", p.tcgdex_id) + sceltaCarta(ct, "cardtrader_id", p.cardtrader_id) +
     (!cm.length && p.tcgdex_id ? '<p class="pic mu">Carta Cardmarket collegata: ' + esc(p.tcgdex_id) + '</p>' : "") +
     (!ct.length && p.cardtrader_id ? '<p class="pic mu">Carta CardTrader collegata: ' + esc(p.cardtrader_id) + '</p>' : "") +
-    '<div class="griglia2"><div><label for="f-rv">Ricerca su Vinted</label><input id="f-rv" value="' + esc(p.ricerca_vinted || p.ricerca || "") + '"></div><div><label for="f-ra">Ricerca su Amazon</label><input id="f-ra" value="' + esc(p.ricerca_amazon || p.ricerca || "") + '"></div></div>' +
-    '<label for="f-re">Ricerca su eBay</label><input id="f-re" value="' + esc(p.ricerca_ebay || p.ricerca || "") + '">' +
+    '<div class="griglia2"><div><label for="f-rv">Ricerca su Vinted</label><input id="f-rv" value="' + esc(p.ricerca_vinted || p.ricerca || "") + '"></div><div><label for="f-re">Ricerca su eBay</label><input id="f-re" value="' + esc(p.ricerca_ebay || p.ricerca || "") + '"></div></div>' +
     '<label for="f-ob">Parole che devono esserci nel titolo <span class="mu">(una per riga; «a|b» = basta una delle due)</span></label><textarea id="f-ob">' + esc((p.obbligatorie || []).join("\n")) + '</textarea>' +
     '<label for="f-es">Parole da escludere <span class="mu">(una per riga)</span></label><textarea id="f-es">' + esc((p.escludi ?? ESCLUSE_PREDEFINITE).join("\n")) + '</textarea>' +
     '<div class="griglia2"><div><label for="f-min">Prezzo minimo (€)</label><input id="f-min" type="number" min="0" step="0.01" inputmode="decimal" value="' + (p.prezzo_min ?? "") + '"></div><div><label for="f-max">Prezzo massimo (€)</label><input id="f-max" type="number" min="0" step="0.01" inputmode="decimal" value="' + (p.prezzo_max ?? "") + '"></div></div>' +
     '<div class="griglia2"><div><label for="f-so">Avvisami se il prezzo cambia di almeno (%)</label><input id="f-so" type="number" min="0.1" max="100" step="0.5" value="' + (p.soglia_pct ?? 5) + '"></div>' +
     '<div><label for="f-ap">Cambi di prezzo</label><select id="f-ap"><option value="entrambi">Ribassi e rialzi</option><option value="ribassi">Solo ribassi</option><option value="nessuno">Nessun avviso</option></select></div></div>' +
     '<label for="f-an">Nuovi annunci</label><select id="f-an"><option value="sempre">Avvisami sempre (con confronto con la media)</option><option value="sotto_media">Solo se sotto la media</option><option value="mai">Non avvisarmi</option></select>' +
-    '<label for="f-az">Link Amazon da seguire con precisione <span class="mu">(facoltativo, uno per riga)</span></label><textarea id="f-az" placeholder="https://www.amazon.it/dp/…">' + esc((p.amazon_asin || []).map(a => "https://www.amazon.it/dp/" + a).join("\n")) + '</textarea>' +
     (nuovo ? "" : '<div class="chk" style="margin-top:12px"><label><input type="checkbox" id="f-att"' + (p.attivo !== false ? " checked" : "") + '> Controlli attivi</label></div>');
   $("#f-ap").value = p.avvisi_prezzo || "entrambi"; $("#f-an").value = p.avvisi_nuovi || "sempre";
   $("#dlg-piede").innerHTML = (nuovo ? "" : '<button class="btn peric" id="d-del" style="margin-right:auto">Elimina</button>') + '<button class="btn" id="d-ann">Annulla</button><button class="btn pri" id="d-ok">' + (nuovo ? "⭐ Segui" : "Salva") + '</button>';
@@ -603,14 +602,12 @@ function formProdotto(p, carte=[]){
     if(!siti.length) return toast("Scegli almeno un sito");
     const pmin = num("#f-min"), pmax = num("#f-max");
     if(pmin != null && pmax != null && pmin > pmax) return toast("Il prezzo minimo è più alto del massimo");
-    const asin = righe("#f-az").map(l => { const m = l.match(/(?:\/dp\/|\/gp\/product\/)([A-Z0-9]{10})/i) || l.match(/^([A-Z0-9]{10})$/i); return m ? m[1].toUpperCase() : null; });
-    if(asin.includes(null)) return toast("Un link Amazon non è valido");
     const radio = n => { const x = document.querySelector("input[name=" + n + "]:checked"); return x ? (x.value || null) : undefined; };
     const dati = {...p, id: p.id || idProdotto(nome), nome, siti, ricerca: p.ricerca || nome,
-      ricerca_vinted: $("#f-rv").value.trim() || nome, ricerca_amazon: $("#f-ra").value.trim() || nome, ricerca_ebay: $("#f-re").value.trim() || nome,
+      ricerca_vinted: $("#f-rv").value.trim() || nome, ricerca_ebay: $("#f-re").value.trim() || nome,
       obbligatorie: righe("#f-ob"), escludi: righe("#f-es"), prezzo_min: pmin, prezzo_max: pmax,
       soglia_pct: Math.min(100, Math.max(0.1, parseFloat($("#f-so").value) || 5)),
-      avvisi_prezzo: $("#f-ap").value, avvisi_nuovi: $("#f-an").value, amazon_asin: [...new Set(asin)],
+      avvisi_prezzo: $("#f-ap").value, avvisi_nuovi: $("#f-an").value,
       attivo: nuovo ? true : $("#f-att").checked, aggiornato: new Date().toISOString()};
     const tc = radio("tcgdex_id"), ct = radio("cardtrader_id");
     if(tc !== undefined) dati.tcgdex_id = tc; if(ct !== undefined) dati.cardtrader_id = ct ? Number(ct) : null;
